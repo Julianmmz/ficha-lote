@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ficha satelital del lote · chequeo de deforestación EUDR</title>
+  <link rel="stylesheet" href="/vendor/maplibre-gl.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <aside id="panel">
+    <header class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect x="3" y="3" width="26" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 22 L14 12 L19 18 L24 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>Ficha satelital del lote</h1>
+        <p class="tag">¿El campo tiene desmonte posterior a 2020? Chequeo para la EUDR con datos satelitales públicos.</p>
+      </div>
+    </header>
+
+    <section id="step-input" class="card">
+      <h2><span class="num">1</span> Elegí el lote</h2>
+      <div class="btn-row">
+        <button id="btn-draw" class="btn">✏️ Dibujar en el mapa</button>
+        <label class="btn btn-ghost" for="file">📁 Subir KML / GeoJSON<input id="file" type="file" accept=".kml,.geojson,.json" hidden /></label>
+      </div>
+      <p id="draw-hint" class="hint" hidden>Hacé clic para agregar vértices. Doble clic o <b>Terminar</b> para cerrar. <button id="btn-finish" class="link">Terminar</button> · <button id="btn-cancel" class="link">Cancelar</button></p>
+      <div class="demos">
+        <span class="muted">O probá un ejemplo:</span>
+        <button class="chip" data-demo="salta">Anta, Salta</button>
+        <button class="chip" data-demo="impenetrable">El Impenetrable</button>
+        <button class="chip" data-demo="pergamino">Pergamino</button>
+      </div>
+      <div id="parcel" hidden>
+        <label class="field">Nombre del lote <input id="name" type="text" placeholder="Ej.: La Esperanza – lote 4" maxlength="80" /></label>
+        <p class="muted" id="parcel-area"></p>
+        <button id="btn-analyze" class="btn btn-primary">Analizar lote</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section id="loading" class="card" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <div>
+        <b>Analizando…</b>
+        <p class="muted" id="loading-msg">Leyendo 25 años de datos de cobertura de bosque</p>
+      </div>
+    </section>
+
+    <section id="results" hidden>
+      <div id="verdict" class="verdict"></div>
+
+      <div class="stats">
+        <div class="stat"><span class="k">Superficie</span><span class="v" id="s-area"></span></div>
+        <div class="stat"><span class="k">Bosque al 31/12/2020</span><span class="v" id="s-forest"></span></div>
+        <div class="stat"><span class="k">Pérdida 2021 en adelante</span><span class="v" id="s-loss"></span></div>
+      </div>
+
+      <div class="card">
+        <h3>Pérdida de bosque por año</h3>
+        <p class="muted small">Hectáreas de bosque perdidas dentro del lote. La línea marca la fecha de corte de la EUDR.</p>
+        <div id="chart" class="chart" role="img"></div>
+        <details class="small"><summary>Ver tabla</summary><table id="chart-table"></table></details>
+      </div>
+
+      <div class="card" id="compare-card" hidden>
+        <h3>Antes y después</h3>
+        <p class="muted small" id="compare-caption"></p>
+        <div class="compare" id="compare">
+          <img id="img-after" alt="Imagen satelital actual" />
+          <div class="compare-top" id="compare-top"><img id="img-before" alt="Imagen satelital antes del corte" /></div>
+          <div class="compare-handle" id="compare-handle"></div>
+          <input type="range" id="compare-range" min="0" max="100" value="50" aria-label="Deslizar para comparar" />
+          <span class="badge left" id="lbl-before"></span><span class="badge right" id="lbl-after"></span>
+        </div>
+        <label class="toggle small"><input type="checkbox" id="toggle-overlay" checked /> Marcar pérdida post-2020 en rojo</label>
+      </div>
+
+      <div class="btn-row">
+        <a id="btn-pdf" class="btn btn-primary" href="#" download>⬇ Descargar informe PDF</a>
+        <button id="btn-new" class="btn btn-ghost">Analizar otro lote</button>
+      </div>
+      <p class="disclaimer">Análisis indicativo con Hansen Global Forest Change (UMD) y Sentinel-2. No es una certificación: la metodología y sus límites están detallados en el informe PDF.</p>
+    </section>
+  </aside>
+
+  <main id="map"></main>
+  <div id="legend" class="legend" hidden></div>
+
+  <script src="/vendor/maplibre-gl.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
