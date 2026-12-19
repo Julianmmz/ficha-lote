@@ -17,6 +17,7 @@ import hashlib
 import json
 
 from . import forest, ndvi, sentinel, soil
+from .score import score as lot_score
 from .geo import GeometryError, area_ha, parse_geometry, to_geojson
 from .report import build_pdf
 
@@ -138,7 +139,8 @@ def history(rid: str):
         CACHE_DIR.mkdir(exist_ok=True)
         path.write_text(json.dumps(hist, default=float))
     result["history"] = hist
-    return JSONResponse(json.loads(json.dumps(hist, default=float)))
+    result["score"] = lot_score(hist, result.get("soil"))
+    return JSONResponse(json.loads(json.dumps({**hist, "score": result["score"]}, default=float)))
 
 
 @app.get("/api/report/{rid}.pdf")

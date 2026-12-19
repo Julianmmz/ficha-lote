@@ -270,6 +270,11 @@ $("#compare-range").oninput = (e) => setCompare(+e.target.value);
 function renderChart(hist) {
   const years = Object.keys(hist).map(Number);
   const vals = years.map((y) => hist[y]);
+  if (vals.every((v) => v === 0)) {
+    $("#chart").innerHTML = `<p class="muted small" style="margin:8px 0 0">No se registró pérdida de bosque dentro del lote entre ${years[0]} y ${years[years.length - 1]}.</p>`;
+    $("#chart-table").innerHTML = "";
+    return;
+  }
   const max = Math.max(...vals, 1);
   const W = 360, H = 150, L = 34, B = 18, T = 14, R = 4;
   const bw = (W - L - R) / years.length;
@@ -278,7 +283,7 @@ function renderChart(hist) {
   const ticks = [0, top / 2, top];
   const cutX = L + bw * years.indexOf(2021);
   let s = `<svg viewBox="0 0 ${W} ${H}" aria-label="Pérdida de bosque por año en hectáreas">`;
-  ticks.forEach((t) => (s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${L - 5}" y="${y(t) + 3}" text-anchor="end">${fmt(t, 0)}</text>`));
+  ticks.forEach((t) => (s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${L - 5}" y="${y(t) + 3}" text-anchor="end">${fmt(t, top < 10 ? 1 : 0)}</text>`));
   years.forEach((yr, i) => {
     const v = hist[yr], x = L + i * bw + 1, w = Math.max(bw - 2, 1), h = H - B - y(v);
     if (v > 0) {
@@ -341,6 +346,8 @@ let historyReq = 0;
 async function loadHistory(rid) {
   const my = ++historyReq;
   $("#history-loading").hidden = false;
+  $("#score-loading").hidden = false;
+  $("#score-body").hidden = true;
   $("#history-body").hidden = true;
   $("#history-error").hidden = true;
   try {
@@ -349,10 +356,12 @@ async function loadHistory(rid) {
     if (my !== historyReq) return; // llegó tarde: ya se pidió otro lote
     if (!r.ok) throw new Error(h.detail || "No se pudo calcular la historia productiva");
     renderHistory(h);
+    renderScore(h.score);
   } catch (err) {
     if (my !== historyReq) return;
     $("#history-error").hidden = false;
     $("#history-error").textContent = err.message;
+    renderScore({ applies: false, reason: "No se pudo calcular: falta la historia productiva." });
   } finally {
     if (my === historyReq) $("#history-loading").hidden = true;
   }
@@ -410,7 +419,8 @@ $("#toggle-zones").onchange = (e) => {
 };
 function updateLegend() {
   const last = state.result?.forest?.params?.last_year;
-  let html = `<b>Referencias</b><div><i style="border:2px solid #facc15"></i>Lote</div><div><i style="background:#dc2626;opacity:.8"></i>Pérdida de bosque 2021–${last}</div>`;
+  const hasLoss = (state.result?.forest?.loss_geojson?.features || []).length > 0;
+  let html = `<b>Referencias</b><div><i style="border:2px solid #facc15"></i>Lote</div>` + (hasLoss ? `<div><i style="background:#dc2626;opacity:.8"></i>Pérdida de bosque 2021–${last}</div>` : "");
   if (map.getLayer("zones") && $("#toggle-zones").checked) {
     html += `<div style="margin-top:8px"><b>Ambientes</b></div>` + ["Alta", "Media", "Baja"].map((k) => `<div><i style="background:${ZONE_FILL[k]}"></i>${k}</div>`).join("");
   }
@@ -518,4 +528,27 @@ function renderSoil(soil) {
     SOIL_ROWS.filter(([k]) => soil.by_depth[k])
       .map(([k, name, dec]) => `<tr><td>${name}${p[k].unit ? ` (${p[k].unit})` : ""}</td>${depths.map((d) => `<td>${soil.by_depth[k][d] != null ? fmt(soil.by_depth[k][d], dec) : "—"}</td>`).join("")}</tr>`)
       .join("");
+}
+
+
+// ---------- Puntaje del lote ----------
+const PART_NAMES = { productividad: "Productividad", manejo: "Manejo y cobertura", suelo: "Suelo", tendencia: "Tendencia" };
+
+function renderScore(sc) {
+  $("#score-loading").hidden = true;
+  const body = $("#score-body");
+  body.hidden = false;
+  if (!sc || !sc.applies) {
+    body.innerHTML = `<p class="muted small" style="margin:6px 0 0">${sc?.reason || "No disponible."}</p>`;
+    return;
+  }
+  const alert = state.result?.forest?.status === "alerta";
+  body.innerHTML =
+    (alert ? `<div class="score-warn">⚠️ Este lote tiene desmonte posterior a 2020: aunque produzca bien, no podría venderse a la UE como libre de deforestación.</div>` : "") +
+    `<div class="score-top"><span class="score-num">${sc.total}<small> /100</small></span><span class="score-lbl">${sc.label}</span></div>` +
+    `<div class="score-parts">` +
+    Object.entries(sc.parts)
+      .map(([k, p]) => `<div><div class="sp-head"><b>${PART_NAMES[k]}</b><span>${p.value} <span class="muted">· peso ${p.weight} %</span></span></div><div class="sp-bar" role="img" aria-label="${PART_NAMES[k]} ${p.value} de 100"><div style="width:${p.value}%"></div></div><div class="sp-detail">${p.detail}</div></div>`)
+      .join("") +
+    `</div><p class="muted small" style="margin:10px 0 0">Índice comparativo calculado con reglas simples sobre NDVI y SoilGrids${sc.missing.length ? ` (sin ${sc.missing.map((m) => PART_NAMES[m].toLowerCase()).join(", ")})` : ""}. No es una tasación.</p>`;
 }

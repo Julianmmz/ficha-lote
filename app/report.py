@@ -76,6 +76,17 @@ def build_pdf(name: str, result: dict) -> bytes:
         it.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
         el.append(it)
 
+    sc = result.get("score")
+    if sc and sc.get("applies"):
+        names = {"productividad": "Productividad", "manejo": "Manejo y cobertura", "suelo": "Suelo", "tendencia": "Tendencia"}
+        rows = [[Paragraph(f"<b>{sc['total']}/100 · {sc['label']}</b>", body), "", ""]]
+        rows += [[names[k], f"{p['value']}/100 (peso {p['weight']} %)", Paragraph(p["detail"], small)] for k, p in sc["parts"].items()]
+        t = Table(rows, colWidths=[doc.width * 0.25, doc.width * 0.25, doc.width * 0.5])
+        t.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9), ("SPAN", (0, 0), (-1, 0)), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                               ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#dddddd")), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+        el += [KeepTogether([Paragraph("Puntaje del lote", h2), t, Spacer(1, 3),
+                             Paragraph("Índice comparativo con reglas simples sobre NDVI y SoilGrids; no es una tasación.", small)])]
+
     sd = result.get("soil")
     if sd and not sd.get("error"):
         el += _soil_section(sd, doc.width, h2, small)

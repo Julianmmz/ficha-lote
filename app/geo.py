@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 from pyproj import Geod
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
+from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.validation import make_valid
 
@@ -91,7 +92,9 @@ def parse_geometry(payload: str | dict, filename: str | None = None):
 
 
 def area_ha(geom) -> float:
-    return abs(GEOD.geometry_area_perimeter(geom)[0]) / 10_000
+    # pyproj suma los anillos con signo: el borde va antihorario y los agujeros horario
+    polys = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
+    return sum(GEOD.geometry_area_perimeter(orient(p, sign=1.0))[0] for p in polys) / 10_000
 
 
 def to_geojson(geom) -> dict:

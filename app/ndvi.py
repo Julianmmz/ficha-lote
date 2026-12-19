@@ -295,7 +295,9 @@ def history(geom_ll, end: date | None = None) -> dict:
     trend = None
     if len(peaks) >= 3:
         trend = round(float(np.polyfit(np.arange(len(peaks)), peaks, 1)[0]), 3)
-    green = [s["ndvi"] >= 0.4 for s in series]
+    # cobertura verde: solo meses de campañas agrícolas (en monte siempre sería ~100 %)
+    ag = {c["campaign"] for c in full}
+    green = [s["ndvi"] >= 0.4 for s in series if _campaign_of(date.fromisoformat(s["date"])) in ag]
     indicators = {
         "peak_mean": round(float(np.mean(peaks)), 2) if peaks else None,
         "peak_trend_per_year": trend,

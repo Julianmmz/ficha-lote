@@ -1,5 +1,7 @@
 # Ficha satelital del lote
 
+![tests](https://github.com/OWNER/ficha-lote/actions/workflows/ci.yml/badge.svg)
+
 Chequeo satelital de **deforestación posterior al 31/12/2020** para lotes agrícolas, pensado para la trazabilidad de soja libre de deforestación que exige el **Reglamento (UE) 2023/1115 (EUDR)**.
 
 Dibujás o subís el polígono del campo (KML o GeoJSON) y la app:
@@ -9,7 +11,8 @@ Dibujás o subís el polígono del campo (KML o GeoJSON) y la app:
 3. Busca la imagen Sentinel-2 más limpia de 2020 y la más reciente, midiendo las nubes **sobre el lote** (no en toda la escena).
 4. Muestra un comparador antes/después, el mapa de pérdidas y genera un **informe PDF**.
 5. Estima las **propiedades del suelo** (0–30 cm): textura, materia orgánica, pH, CIC y relación C/N.
-6. Arma la **historia productiva** del lote: NDVI mensual desde 2019, el cultivo probable de cada campaña, si hubo cambio de uso del suelo (monte → agricultura) y un mapa de **ambientes** (zonas de productividad relativa).
+6. Calcula un **puntaje del lote** (0–100) que combina productividad, manejo, tendencia y suelo, con el desglose visible.
+7. Arma la **historia productiva** del lote: NDVI mensual desde 2019, el cultivo probable de cada campaña, si hubo cambio de uso del suelo (monte → agricultura) y un mapa de **ambientes** (zonas de productividad relativa).
 
 ![demo](docs/screenshot.png)
 
@@ -29,6 +32,8 @@ Dibujás o subís el polígono del campo (KML o GeoJSON) y la app:
 
 | Suelo | SoilGrids 2.0 (ISRIC, 250 m), promedio ponderado 0–5, 5–15 y 15–30 cm. Un índice propio de tiles para Argentina (`app/soilgrids_index_ar.json`) evita bajar el VRT global de 6 MB por capa: ~2 s por lote |
 
+| Puntaje | Productividad (NDVI pico 0,60→0, 0,90→100), manejo (cobertura verde y doble cultivo), tendencia del pico y suelo (MO, pH, CIC). Pesos 35/25/15/25; exige 2+ campañas agrícolas. Es un índice comparativo, no una tasación |
+
 El chequeo de bosque de un lote de ~1.700 ha tarda unos 5–10 segundos y la historia productiva unos 15 más (se cachea por mes).
 
 ## Correr localmente
@@ -45,6 +50,15 @@ Con Docker:
 ```bash
 docker build -t ficha-lote . && docker run -p 8000:8000 ficha-lote
 ```
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Los tests no usan la red: las fuentes de datos se simulan con datos sintéticos (desmonte de un año dado, curvas NDVI de soja, maíz, trigo/soja de 2da y monte). Corren en GitHub Actions en cada push.
 
 ## API
 

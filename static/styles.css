@@ -111,10 +111,12 @@ details td:last-child, details th:last-child { text-align: right; }
 .legend b { font-size: 12px; }
 
 @media (max-width: 860px) {
-  body { grid-template-columns: 1fr; grid-template-rows: 52vh auto; }
-  #map { height: 52vh; grid-row: 1; }
-  #panel { grid-row: 2; border-right: none; }
-  .legend { top: calc(52vh - 120px); bottom: auto; }
+  html, body { height: auto; }
+  body { display: flex; flex-direction: column; }
+  #map { order: -1; height: 50vh; flex: none; position: sticky; top: 0; z-index: 0; }
+  #panel { position: relative; z-index: 1; background: var(--bg); border-right: none; overflow: visible; box-shadow: 0 -6px 16px rgba(0,0,0,.12); }
+  .legend { position: absolute; top: 8px; left: 8px; right: auto; bottom: auto; padding: 6px 8px; font-size: 11px; }
+  .legend div { margin-top: 2px; }
 }
 
 /* Historia productiva */
@@ -143,3 +145,16 @@ h4 { font-size: 13px; margin: 16px 0 6px; }
 .texture-bar { display: flex; height: 26px; gap: 2px; border-radius: 6px; overflow: hidden; margin-top: 6px; }
 .texture-bar div { display: grid; place-items: center; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; }
 .lvl { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: #eef1ec; color: var(--muted); margin-left: 4px; vertical-align: 2px; }
+
+/* Puntaje */
+.score-top { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; }
+.score-num { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.score-num small { font-size: 15px; color: var(--muted); font-weight: 500; }
+.score-lbl { font-size: 15px; font-weight: 650; color: var(--brand); }
+.score-parts { display: flex; flex-direction: column; gap: 9px; }
+.sp-head { display: flex; justify-content: space-between; font-size: 12.5px; }
+.sp-head b { font-weight: 600; }
+.sp-bar { height: 8px; background: #eceee9; border-radius: 4px; margin: 4px 0 2px; overflow: hidden; }
+.sp-bar div { height: 100%; background: var(--brand); border-radius: 0 4px 4px 0; }
+.sp-detail { font-size: 11.5px; color: var(--muted); }
+.score-warn { background: var(--bad-bg); color: #7f1414; border: 1px solid #f3c4c4; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 10px; }
