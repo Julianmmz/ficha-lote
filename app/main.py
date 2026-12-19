@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -117,7 +118,7 @@ def analyze(body: AnalyzeIn):
     return JSONResponse(public)
 
 
-CACHE_DIR = ROOT / ".cache"
+CACHE_DIR = Path(os.environ.get("CACHE_DIR", ROOT / ".cache"))
 
 
 @app.post("/api/history/{rid}")

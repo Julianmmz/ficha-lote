@@ -48,8 +48,18 @@ Abrí http://localhost:8000 y probá los ejemplos: Anta (Salta), con desmonte en
 Con Docker:
 
 ```bash
-docker build -t ficha-lote . && docker run -p 8000:8000 ficha-lote
+docker build -t ficha-lote . && docker run -p 8000:7860 ficha-lote
 ```
+
+## Publicación en Hugging Face Spaces
+
+Cada push a `main` con los tests en verde publica la app en un Space de Hugging Face (Docker) mediante `deploy/hf_space.py`. Para activarlo:
+
+1. Creá un token de Hugging Face con permiso **Write** (Settings → Access Tokens).
+2. Cargalo en GitHub como secreto `HF_TOKEN` (Settings → Secrets and variables → Actions).
+3. Opcional: definí la variable `HF_SPACE` (`usuario/nombre`). Por defecto se usa `<tu-usuario-hf>/ficha-lote`.
+
+Sin el secreto, el paso de publicación se omite y solo corren los tests.
 
 ## Tests
 
