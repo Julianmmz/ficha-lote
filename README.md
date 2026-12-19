@@ -51,15 +51,11 @@ Con Docker:
 docker build -t ficha-lote . && docker run -p 8000:7860 ficha-lote
 ```
 
-## Publicación en Hugging Face Spaces
+## Publicación en Render
 
-Cada push a `main` con los tests en verde publica la app en un Space de Hugging Face (Docker) mediante `deploy/hf_space.py`. Para activarlo:
+El archivo `render.yaml` define el servicio (Docker, plan gratuito). Para publicarlo: en [Render](https://render.com), **New → Blueprint**, elegí este repositorio y **Apply**. Después, cada push a `main` se vuelve a publicar solo.
 
-1. Creá un token de Hugging Face con permiso **Write** (Settings → Access Tokens).
-2. Cargalo en GitHub como secreto `HF_TOKEN` (Settings → Secrets and variables → Actions).
-3. Opcional: definí la variable `HF_SPACE` (`usuario/nombre`). Por defecto se usa `<tu-usuario-hf>/ficha-lote`.
-
-Sin el secreto, el paso de publicación se omite y solo corren los tests.
+En el plan gratuito el servicio se duerme tras 15 minutos sin visitas y la primera consulta tarda en despertarlo. La app usa menos de 300 MB de RAM aun con lotes de 18.000 ha (probado con el contenedor limitado a 512 MB): GDAL tiene la cache acotada y `MALLOC_ARENA_MAX=2` evita que la memoria crezca entre pedidos.
 
 ## Tests
 

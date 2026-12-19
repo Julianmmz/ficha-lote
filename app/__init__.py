@@ -10,5 +10,7 @@ for k, v in {
     "GDAL_HTTP_MAX_RETRY": "3",
     "GDAL_HTTP_RETRY_DELAY": "1",
     "VSI_CACHE": "TRUE",
+    "VSI_CACHE_SIZE": "4000000",  # 4 MB por archivo remoto abierto
+    "GDAL_CACHEMAX": "64",  # MB; por defecto GDAL toma el 5 % de la RAM de la máquina
 }.items():
     os.environ.setdefault(k, v)

@@ -1,0 +1,10 @@
+# Blueprint de Render: https://render.com/docs/blueprint-spec
+# En Render: New → Blueprint → elegir este repositorio → Apply.
+services:
+  - type: web
+    name: ficha-lote
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true

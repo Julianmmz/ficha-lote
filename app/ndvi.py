@@ -10,7 +10,7 @@ import base64
 import io
 import json
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 
 import numpy as np
@@ -28,7 +28,7 @@ import mgrs
 
 START = date(2019, 1, 1)
 MAX_CLOUD = 0.25  # si ningún candidato del mes baja de esto, el mes queda vacío
-MAX_PX = 700  # lado máximo de la grilla de análisis (se usan overviews si el lote es grande)
+MAX_PX = 500  # lado máximo de la grilla de análisis (se usan overviews si el lote es grande)
 POOL = ThreadPoolExecutor(max_workers=24)
 
 # Colores de ambientes: secuencial de un solo tono (baja → alta productividad)
@@ -153,7 +153,8 @@ def _month_ndvi(grid: _Grid, candidates: list[str]):
         "p10": round(float(np.percentile(vals, 10)), 3),
         "p90": round(float(np.percentile(vals, 90)), 3),
         "clear_pct": round(100 * (1 - best[1]), 1),
-        "_raster": ndvi,
+        # solo los meses de verano se usan para los ambientes: el resto no se guarda (ahorra memoria)
+        "_raster": ndvi if _scene_date(p).month in (12, 1, 2, 3, 4) else None,
     }
 
 
@@ -255,20 +256,21 @@ def history(geom_ll, end: date | None = None) -> dict:
     grid = _Grid(sample, geom_ll)
 
     jobs = [(ym, _spread(_dedupe(lst), 9)) for ym, lst in zip(months, listings) if lst]
-    with ThreadPoolExecutor(max_workers=10) as ex:  # meses en paralelo (cada uno usa POOL por dentro)
-        results = list(ex.map(lambda j: _month_ndvi(grid, j[1]), jobs))
-
     series, peaks_by_campaign = [], {}
-    for r in results:
-        if not r:
-            continue
-        raster = r.pop("_raster")
-        d = date.fromisoformat(r["date"])
-        series.append(r)
-        if d.month in (12, 1, 2, 3, 4):  # pico de verano por píxel
-            camp = _campaign_of(d)
-            prev = peaks_by_campaign.get(camp)
-            peaks_by_campaign[camp] = raster if prev is None else np.fmax(prev, raster)
+    # meses en paralelo (cada uno usa POOL por dentro); cada resultado se procesa apenas llega
+    # para no acumular en memoria las grillas de todos los meses
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for fut in as_completed([ex.submit(_month_ndvi, grid, cands) for _, cands in jobs]):
+            r = fut.result()
+            if not r:
+                continue
+            raster = r.pop("_raster")
+            series.append(r)
+            if raster is not None:  # pico de verano por píxel
+                camp = _campaign_of(date.fromisoformat(r["date"]))
+                prev = peaks_by_campaign.get(camp)
+                peaks_by_campaign[camp] = raster if prev is None else np.fmax(prev, raster)
+    series.sort(key=lambda s: s["date"])
 
     # campañas
     campaigns = {}

@@ -15,6 +15,7 @@ COPY demo ./demo
 
 USER user
 ENV PORT=7860 \
-    CACHE_DIR=/tmp/ficha-cache
+    CACHE_DIR=/tmp/ficha-cache \
+    MALLOC_ARENA_MAX=2
 EXPOSE 7860
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
