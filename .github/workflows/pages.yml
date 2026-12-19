@@ -1,0 +1,36 @@
+name: Sitio (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "static/**", "scripts/build_site.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # APP_URL: variable del repo con la URL de la app completa (p. ej. Render). Opcional.
+      - run: python scripts/build_site.py --app-url "${{ vars.APP_URL }}" --repo-url "${{ github.server_url }}/${{ github.repository }}"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

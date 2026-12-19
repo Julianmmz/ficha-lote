@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ficha satelital del lote · EUDR, historia productiva y suelo</title>
+  <meta name="description" content="Dibujá un lote y obtené en segundos: chequeo de deforestación post-2020 (EUDR), historia productiva con NDVI de Sentinel-2, datos de suelo y un informe PDF." />
+  <meta property="og:title" content="Ficha satelital del lote" />
+  <meta property="og:description" content="Chequeo EUDR, historia productiva y suelo de cualquier lote, con datos satelitales abiertos." />
+  <meta property="og:image" content="img/salta-despues.jpg" />
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="logo" href="./"><span class="dot"></span> Ficha satelital del lote</a>
+      <nav>
+        <a href="#que-hace">Qué hace</a>
+        <a href="#ejemplos">Ejemplos</a>
+        <a href="#como">Cómo funciona</a>
+        <a class="btn btn-sm" href="demo/">Probar demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div class="hero-txt">
+        <p class="kicker">Geoespacial · Agro · EUDR</p>
+        <h1>La historia de un lote, contada desde el satélite</h1>
+        <p class="lead">Dibujá o subí un lote y en segundos sabés si hubo <b>deforestación después de 2020</b>, cómo rindió <b>campaña por campaña</b> desde 2019 y qué <b>suelo</b> tiene. Todo con datos abiertos y un informe PDF listo para compartir.</p>
+        <div class="cta">
+          <a class="btn" href="demo/?lote=salta">Ver un ejemplo real</a>
+          <a class="btn btn-ghost" href="APP_URL_PLACEHOLDER" data-app>Analizar mi lote</a>
+        </div>
+        <p class="fine">La demo abre resultados reales precalculados. La app completa analiza cualquier lote de Argentina en ~1 minuto.</p>
+      </div>
+      <figure class="ba" id="ba">
+        <img src="img/salta-antes.jpg" alt="Lote en Anta, Salta, en noviembre de 2020, cubierto de monte" />
+        <div class="ba-top"><img src="img/salta-despues.jpg" alt="El mismo lote en 2026, con la pérdida de bosque marcada en rojo" /></div>
+        <input type="range" min="0" max="100" value="50" aria-label="Comparar antes y después" />
+        <span class="tag tag-l" id="tag-before">Antes</span><span class="tag tag-r" id="tag-after">Después</span>
+        <figcaption><b id="cap-loss"></b> ha de monte perdidas después del corte EUDR en este lote de Anta, Salta. Arrastrá para comparar.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>¿Por qué importa?</h2>
+      <div class="grid3">
+        <div><h3>La Unión Europea exige trazabilidad</h3><p>El Reglamento Europeo contra la Deforestación (EUDR) pide demostrar que la soja, la carne o el café no vienen de tierras deforestadas después del 31/12/2020. Hay que justificarlo lote por lote, con geolocalización.</p></div>
+        <div><h3>Un lote bien manejado vale más</h3><p>Rotaciones, doble cultivo, cobertura verde y rindes estables quedan registrados en las imágenes satelitales. Hoy esa historia casi nunca se usa al tasar, alquilar o comprar un campo.</p></div>
+        <div><h3>Los datos son públicos, pero están dispersos</h3><p>Hansen/GFC, Sentinel-2 y SoilGrids son abiertos y gratuitos, pero usarlos exige descargar y procesar gigabytes. Esta herramienta lee solo los píxeles del lote, directo desde la nube.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="que-hace">
+    <div class="wrap">
+      <h2>Qué hay en la ficha</h2>
+      <div class="grid4">
+        <article class="card"><span class="ico">🌳</span><h3>Chequeo EUDR</h3><p>Bosque en 2000 y 2020 (≥10 % de cobertura, criterio FAO), pérdida antes y después del corte, por año y en el mapa.</p></article>
+        <article class="card"><span class="ico">🛰️</span><h3>Antes / después</h3><p>La mejor imagen Sentinel-2 sin nubes sobre el lote, de 2020 y de hoy, con la pérdida marcada en rojo.</p></article>
+        <article class="card"><span class="ico">📈</span><h3>Historia productiva</h3><p>NDVI mensual desde 2019, cultivo probable de cada campaña, doble cultivo, tendencia y zonas de mejor y peor rendimiento dentro del lote.</p></article>
+        <article class="card"><span class="ico">🧪</span><h3>Suelo</h3><p>Materia orgánica, pH, textura USDA, nitrógeno, relación C/N y CIC de 0 a 30 cm, con su interpretación agronómica.</p></article>
+        <article class="card"><span class="ico">⭐</span><h3>Puntaje del lote</h3><p>De 0 a 100: productividad, manejo, suelo y tendencia, con el detalle de cada componente.</p></article>
+        <article class="card"><span class="ico">📄</span><h3>Informe PDF</h3><p>Todo lo anterior, con metodología y fuentes, en un PDF para mandar al comprador, al banco o al certificador.</p></article>
+        <article class="card"><span class="ico">🗺️</span><h3>KML o GeoJSON</h3><p>Dibujá el lote en el mapa o subí el archivo que exportás de Google Earth o del software de tu maquinaria.</p></article>
+        <article class="card"><span class="ico">📱</span><h3>Desde el celular</h3><p>Funciona en el navegador, sin instalar nada, también en el campo.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="ejemplos" class="band">
+    <div class="wrap">
+      <h2>Tres lotes, tres historias</h2>
+      <p class="sub">Resultados reales, calculados con la misma app. Abrí cualquiera para ver la ficha completa.</p>
+      <div class="grid3" id="examples"></div>
+    </div>
+  </section>
+
+  <section id="como">
+    <div class="wrap two">
+      <div>
+        <h2>Cómo funciona</h2>
+        <ol class="steps">
+          <li><b>Geometría.</b> Se valida el polígono y se mide su área geodésica.</li>
+          <li><b>Bosque.</b> Se leen solo las ventanas de Hansen Global Forest Change (30 m) que tocan el lote, con lecturas por rango HTTP sobre GeoTIFF optimizados para la nube.</li>
+          <li><b>Imágenes.</b> Se buscan escenas Sentinel-2 L2A (10 m) y se elige la de menos nubes <i>sobre el lote</i>, no sobre toda la escena, usando la capa de clasificación SCL.</li>
+          <li><b>NDVI.</b> Una imagen limpia por mes desde 2019; las curvas de cada campaña se clasifican con heurísticas fenológicas.</li>
+          <li><b>Suelo.</b> SoilGrids 2.0 (250 m), promedio ponderado de 0 a 30 cm.</li>
+        </ol>
+      </div>
+      <div>
+        <h2>Stack</h2>
+        <ul class="chips">
+          <li>Python</li><li>FastAPI</li><li>rasterio / GDAL</li><li>NumPy</li><li>Shapely</li><li>pyproj</li><li>ReportLab</li><li>MapLibre GL</li><li>JavaScript sin frameworks</li><li>Docker</li><li>GitHub Actions</li><li>pytest</li>
+        </ul>
+        <h3 class="mt">Límites honestos</h3>
+        <ul class="limits">
+          <li>Es una herramienta de evaluación previa, no una certificación EUDR.</li>
+          <li>Hansen detecta pérdida de cobertura arbórea, no distingue incendios de desmontes.</li>
+          <li>El cultivo de cada campaña es una estimación por la forma de la curva NDVI.</li>
+          <li>SoilGrids es un modelo global: no reemplaza un análisis de suelo.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2>Probalo con un lote de ejemplo</h2>
+      <div class="cta center">
+        <a class="btn" href="demo/">Abrir la demo</a>
+        <a class="btn btn-ghost" href="REPO_URL_PLACEHOLDER">Ver el código</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      Datos: Hansen/UMD/Google/USGS/NASA Global Forest Change · Copernicus Sentinel-2 (ESA), vía AWS Open Data · ISRIC SoilGrids 2.0 · Mapa base: Esri World Imagery.
+    </div>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>

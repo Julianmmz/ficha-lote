@@ -3,6 +3,44 @@ const $ = (s) => document.querySelector(s);
 const fmt = (x, d = 1) => Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const empty = { type: "FeatureCollection", features: [] };
+
+// ---------- Acceso a datos: API real o demo precalculada (window.FICHA_DEMO) ----------
+async function jsonOrThrow(r, msg) {
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || msg);
+  return j;
+}
+const liveApi = {
+  demo: false,
+  parse: (fd) => fetch("api/parse", { method: "POST", body: fd }).then((r) => jsonOrThrow(r, "No se pudo leer el archivo")),
+  demoFeature: (key) => fetch(`demo/${key}.geojson`).then((r) => r.json()),
+  analyze: (geometry, name) =>
+    fetch("api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ geometry, name }) })
+      .then((r) => jsonOrThrow(r, "Error en el análisis")),
+  history: (rid) => fetch(`api/history/${rid}`, { method: "POST" }).then((r) => jsonOrThrow(r, "No se pudo calcular la historia productiva")),
+  reportUrl: (rid) => `api/report/${rid}.pdf`,
+};
+const demoCache = {};
+const demoData = (key) => (demoCache[key] ??= fetch(`data/${key}.json`).then((r) => r.json()));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const demoApi = {
+  demo: true,
+  parse: async () => { throw new Error("La demo solo incluye los lotes de ejemplo. Para subir tu lote, usá la app completa."); },
+  demoFeature: async (key) => {
+    const d = await demoData(key);
+    return { type: "Feature", geometry: d.result.geometry, properties: { name: d.result.name } };
+  },
+  analyze: async () => {
+    if (!state.demoKey) throw new Error("La demo solo incluye los lotes de ejemplo. Para analizar tu lote, usá la app completa.");
+    const d = await demoData(state.demoKey);
+    await wait(700);
+    return { ...d.result, id: state.demoKey };
+  },
+  history: async (key) => { const d = await demoData(key); await wait(500); return d.history; },
+  reportUrl: (key) => `data/${key}.pdf`,
+};
+const API = window.FICHA_DEMO ? demoApi : liveApi;
+
 const state = { geometry: null, drawing: false, vertices: [], result: null };
 
 // ---------- Mapa ----------
@@ -105,6 +143,7 @@ function updateDraft() {
 }
 function startDraw() {
   resetResults();
+  state.demoKey = null;
   state.drawing = true;
   state.vertices = [];
   $("#btn-draw").classList.add("active");
@@ -152,9 +191,8 @@ $("#file").onchange = async (e) => {
   const fd = new FormData();
   fd.append("file", f);
   try {
-    const r = await fetch("/api/parse", { method: "POST", body: fd });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.detail || "No se pudo leer el archivo");
+    const j = await API.parse(fd);
+    state.demoKey = null;
     setParcel(j.geometry, f.name.replace(/\.(kml|geojson|json)$/i, ""));
   } catch (err) {
     showError(err.message);
@@ -167,8 +205,9 @@ document.querySelectorAll("[data-demo]").forEach((b) => {
   b.onclick = async () => {
     stopDraw();
     resetResults();
-    const f = await (await fetch(`/demo/${b.dataset.demo}.geojson`)).json();
+    const f = await API.demoFeature(b.dataset.demo);
     setParcel(f.geometry, f.properties.name);
+    state.demoKey = b.dataset.demo;
   };
 });
 
@@ -190,13 +229,7 @@ $("#btn-analyze").onclick = async () => {
   $("#loading-msg").textContent = loadingMsgs[0];
   loadingTimer = setInterval(() => ($("#loading-msg").textContent = loadingMsgs[++i % loadingMsgs.length]), 3500);
   try {
-    const r = await fetch("/api/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ geometry: state.geometry, name: $("#name").value.trim() || null }),
-    });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.detail || "Error en el análisis");
+    const j = await API.analyze(state.geometry, $("#name").value.trim() || null);
     state.result = j;
     renderResults(j);
   } catch (err) {
@@ -247,7 +280,7 @@ function renderResults(res) {
   updateLegend();
 
   renderSoil(res.soil);
-  $("#btn-pdf").href = `/api/report/${res.id}.pdf`;
+  $("#btn-pdf").href = API.reportUrl(res.id);
   loadHistory(res.id);
   $("#results").hidden = false;
   $("#panel").scrollTop = 0;
@@ -351,10 +384,8 @@ async function loadHistory(rid) {
   $("#history-body").hidden = true;
   $("#history-error").hidden = true;
   try {
-    const r = await fetch(`/api/history/${rid}`, { method: "POST" });
-    const h = await r.json();
+    const h = await API.history(rid);
     if (my !== historyReq) return; // llegó tarde: ya se pidió otro lote
-    if (!r.ok) throw new Error(h.detail || "No se pudo calcular la historia productiva");
     renderHistory(h);
     renderScore(h.score);
   } catch (err) {
@@ -551,4 +582,27 @@ function renderScore(sc) {
       .map(([k, p]) => `<div><div class="sp-head"><b>${PART_NAMES[k]}</b><span>${p.value} <span class="muted">· peso ${p.weight} %</span></span></div><div class="sp-bar" role="img" aria-label="${PART_NAMES[k]} ${p.value} de 100"><div style="width:${p.value}%"></div></div><div class="sp-detail">${p.detail}</div></div>`)
       .join("") +
     `</div><p class="muted small" style="margin:10px 0 0">Índice comparativo calculado con reglas simples sobre NDVI y SoilGrids${sc.missing.length ? ` (sin ${sc.missing.map((m) => PART_NAMES[m].toLowerCase()).join(", ")})` : ""}. No es una tasación.</p>`;
+}
+
+
+// ---------- Modo demo ----------
+if (API.demo) {
+  document.body.classList.add("demo-mode");
+  const cfg = window.FICHA_DEMO || {};
+  const note = document.createElement("div");
+  note.className = "demo-note";
+  note.innerHTML = `<b>Demo con resultados reales precalculados.</b> Elegí uno de los tres lotes de ejemplo.` +
+    (cfg.appUrl ? ` Para dibujar o subir tu propio lote, <a href="${cfg.appUrl}" target="_blank" rel="noopener">abrí la app completa</a>.` : "");
+  $("#step-input h2").after(note);
+  const key = new URLSearchParams(location.search).get("lote");
+  const chip = key && document.querySelector(`[data-demo="${CSS.escape(key)}"]`);
+  if (chip) {
+    const open = async () => {
+      await chip.onclick();
+      $("#btn-analyze").click();
+    };
+    // las fuentes del mapa existen recién cuando se procesa el estilo
+    if (map.getSource("parcel")) open();
+    else map.once("styledata", open);
+  }
 }

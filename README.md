@@ -2,6 +2,8 @@
 
 ![tests](https://github.com/Julianmmz/ficha-lote/actions/workflows/ci.yml/badge.svg)
 
+**[Ver la demo →](https://julianmmz.github.io/ficha-lote/)** (resultados reales precalculados de tres lotes de ejemplo)
+
 Chequeo satelital de **deforestación posterior al 31/12/2020** para lotes agrícolas, pensado para la trazabilidad de soja libre de deforestación que exige el **Reglamento (UE) 2023/1115 (EUDR)**.
 
 Dibujás o subís el polígono del campo (KML o GeoJSON) y la app:
@@ -56,6 +58,19 @@ docker build -t ficha-lote . && docker run -p 8000:7860 ficha-lote
 El archivo `render.yaml` define el servicio (Docker, plan gratuito). Para publicarlo: en [Render](https://render.com), **New → Blueprint**, elegí este repositorio y **Apply**. Después, cada push a `main` se vuelve a publicar solo.
 
 En el plan gratuito el servicio se duerme tras 15 minutos sin visitas y la primera consulta tarda en despertarlo. La app usa menos de 300 MB de RAM aun con lotes de 18.000 ha (probado con el contenedor limitado a 512 MB): GDAL tiene la cache acotada y `MALLOC_ARENA_MAX=2` evita que la memoria crezca entre pedidos.
+
+## Sitio y demo estática (GitHub Pages)
+
+`site/` tiene la página de presentación; la demo es la misma interfaz de `static/` en modo demo (`window.FICHA_DEMO`), que en lugar de llamar a la API lee los resultados de `site/data/`. No necesita servidor.
+
+```bash
+# 1. regenerar los resultados de los lotes de ejemplo (con la app corriendo en :8000)
+python scripts/precompute_demos.py
+# 2. armar el sitio en _site/
+python scripts/build_site.py --app-url https://tu-app.onrender.com
+```
+
+El workflow `pages.yml` lo publica en cada push a `main` (Settings → Pages → Source: **GitHub Actions**). Si definís la variable del repo `APP_URL` con la URL de Render, la landing y la demo enlazan a la app completa. `_site/` también se puede subir tal cual a Vercel o Netlify.
 
 ## Tests
 
