@@ -1,6 +1,6 @@
 # Ficha satelital del lote
 
-![tests](https://github.com/OWNER/ficha-lote/actions/workflows/ci.yml/badge.svg)
+![tests](https://github.com/Julianmmz/ficha-lote/actions/workflows/ci.yml/badge.svg)
 
 Chequeo satelital de **deforestación posterior al 31/12/2020** para lotes agrícolas, pensado para la trazabilidad de soja libre de deforestación que exige el **Reglamento (UE) 2023/1115 (EUDR)**.
 
