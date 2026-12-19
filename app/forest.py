@@ -26,10 +26,6 @@ FOREST_THRESHOLD = int(os.environ.get("FOREST_THRESHOLD", 10))  # % de copa (def
 MIN_ALERT_HA = 0.5  # unidad mínima de bosque según la FAO
 EARTH_R = 6_371_007.2  # radio auténtico (m)
 
-os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
-os.environ.setdefault("GDAL_HTTP_MULTIRANGE", "YES")
-os.environ.setdefault("GDAL_HTTP_MERGE_CONSECUTIVE_RANGES", "YES")
-os.environ.setdefault("VSI_CACHE", "TRUE")
 
 
 def _tile_name(lat_top: int, lon_left: int) -> str:

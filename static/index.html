@@ -77,6 +77,30 @@
         <label class="toggle small"><input type="checkbox" id="toggle-overlay" checked /> Marcar pérdida post-2020 en rojo</label>
       </div>
 
+      <div class="card" id="history-card">
+        <h3>Historia productiva</h3>
+        <div id="history-loading" class="inline-loading"><div class="spinner small-spin" aria-hidden="true"></div><span class="muted">Analizando unas 90 imágenes Sentinel-2 desde 2019 (~15 s)…</span></div>
+        <p id="history-error" class="error" hidden></p>
+        <div id="history-body" hidden>
+          <p class="muted small">NDVI mensual mediano del lote (vigor de la vegetación: 0 = suelo desnudo, 0,9 = cultivo en pico). La franja muestra la variación dentro del lote.</p>
+          <div id="ndvi-chart" class="chart" role="img"></div>
+          <details class="small"><summary>Ver tabla</summary><table id="ndvi-table"></table></details>
+
+          <div class="stats stats-4" id="hist-stats"></div>
+
+          <h4>Campañas</h4>
+          <ul id="campaigns" class="campaigns"></ul>
+          <p class="muted small">Cultivo estimado por la forma de la curva NDVI de cada campaña (julio a junio). Es una inferencia, no un dato declarado.</p>
+
+          <div id="zones-block" hidden>
+            <h4>Ambientes del lote</h4>
+            <p class="muted small" id="zones-caption"></p>
+            <div class="zone-bar" id="zone-bar"></div>
+            <label class="toggle small"><input type="checkbox" id="toggle-zones" checked /> Ver ambientes en el mapa</label>
+          </div>
+        </div>
+      </div>
+
       <div class="btn-row">
         <a id="btn-pdf" class="btn btn-primary" href="#" download>⬇ Descargar informe PDF</a>
         <button id="btn-new" class="btn btn-ghost">Analizar otro lote</button>

@@ -8,7 +8,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.graphics.shapes import Drawing, Line, PolyLine, Polygon as RLPolygon, String
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 STATUS = {
     "ok": ("SIN PÉRDIDA DE BOSQUE DETECTADA DESDE 2021", colors.HexColor("#15803d")),
@@ -75,6 +76,10 @@ def build_pdf(name: str, result: dict) -> bytes:
         it.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
         el.append(it)
 
+    hist = result.get("history")
+    if hist and hist.get("series"):
+        el += _history_section(hist, doc.width, h2, body, small)
+
     p = f["params"]
     el += [
         Paragraph("Metodología", h2),
@@ -84,7 +89,9 @@ def build_pdf(name: str, result: dict) -> bytes:
             f"Se reporta la pérdida de cobertura arbórea ocurrida sobre ese bosque después de la fecha de corte del "
             f"Reglamento (UE) 2023/1115 ({p['cutoff']}). Se emite alerta cuando supera {_fmt(p['min_alert_ha'])} ha "
             f"(unidad mínima de bosque, FAO). Las imágenes de referencia son Sentinel-2 L2A (ESA/Copernicus), "
-            f"seleccionadas por menor nubosidad sobre el lote.",
+            f"seleccionadas por menor nubosidad sobre el lote. La historia productiva usa el NDVI mediano mensual "
+            f"del lote (Sentinel-2, píxeles sin nubes según la banda SCL); el cultivo de cada campaña se infiere "
+            f"por la forma de la curva y los ambientes comparan el pico de verano de cada sector con la mediana del lote.",
             body,
         ),
         Spacer(1, 6),
@@ -99,3 +106,68 @@ def build_pdf(name: str, result: dict) -> bytes:
     ]
     doc.build(el)
     return buf.getvalue()
+
+
+def _ndvi_drawing(series, width, height=120):
+    from datetime import date
+    d = Drawing(width, height)
+    L, B, T, R = 24, 14, 6, 4
+    dates = [date.fromisoformat(x["date"]) for x in series]
+    t0 = date(dates[0].year, 1, 1).toordinal()
+    t1 = date(dates[-1].year + 1, 1, 1).toordinal()
+    X = lambda dt: L + (dt.toordinal() - t0) / (t1 - t0) * (width - L - R)
+    Y = lambda v: B + max(0, min(1, v)) * (height - B - T)
+    grey = colors.HexColor("#dddddd")
+    for v in (0, 0.5, 1):
+        d.add(Line(L, Y(v), width - R, Y(v), strokeColor=grey, strokeWidth=0.5))
+        d.add(String(L - 3, Y(v) - 2.5, f"{v:.1f}".replace(".", ","), fontSize=6.5, fillColor=colors.HexColor("#666666"), textAnchor="end"))
+    for yr in range(dates[0].year, dates[-1].year + 1):
+        d.add(String(X(date(yr, 1, 1)) + 2, 2, str(yr), fontSize=6.5, fillColor=colors.HexColor("#666666")))
+    brand = colors.HexColor("#2f6b3f")
+    segs, cur = [], []
+    for dt, x in zip(dates, series):
+        if cur and (dt - cur[-1][0]).days > 70:
+            segs.append(cur)
+            cur = []
+        cur.append((dt, x))
+    segs.append(cur)
+    for g in segs:
+        if len(g) < 2:
+            continue
+        band = [c for dt, x in g for c in (X(dt), Y(x["p90"]))] + [c for dt, x in reversed(g) for c in (X(dt), Y(x["p10"]))]
+        d.add(RLPolygon(band, fillColor=colors.Color(0.18, 0.42, 0.25, alpha=0.15), strokeColor=None))
+        d.add(PolyLine([c for dt, x in g for c in (X(dt), Y(x["ndvi"]))], strokeColor=brand, strokeWidth=1.3))
+    return d
+
+
+def _history_section(hist, width, h2, body, small):
+    ind = hist["indicators"]
+    out = [Paragraph("Historia productiva (NDVI Sentinel-2)", h2), _ndvi_drawing(hist["series"], width),
+           Paragraph("NDVI mediano mensual del lote; la franja muestra el rango p10–p90 dentro del lote.", small), Spacer(1, 6)]
+    rows = [["Campaña", "Cultivo estimado", "Pico"]]
+    for c in hist["campaigns"]:
+        if c["label"] == "Sin datos suficientes":
+            continue
+        label = c["label"] + ("  [cambio de uso]" if c.get("land_use_change") else "")
+        peak = (f"{c['peak_month']} · " if c.get("peak_month") else "") + (_fmt(c["peak_ndvi"], 2) if c.get("peak_ndvi") is not None else "")
+        rows.append([c["campaign"], label, peak])
+    t = Table(rows, colWidths=[width * 0.14, width * 0.66, width * 0.2])
+    t.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 8.5), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                           ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#dddddd")), ("ALIGN", (2, 0), (2, -1), "RIGHT"),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 3), ("TOPPADDING", (0, 0), (-1, -1), 3)]))
+    out.append(t)
+    facts = []
+    if ind.get("campaigns"):
+        facts.append(f"NDVI pico promedio {_fmt(ind['peak_mean'], 2)} en {ind['campaigns']} campaña{'s' if ind['campaigns'] != 1 else ''} agrícola{'s' if ind['campaigns'] != 1 else ''}")
+        if ind.get("peak_trend_per_year") is not None:
+            facts.append(f"tendencia {_fmt(ind['peak_trend_per_year'], 3)} por año")
+        facts.append(f"doble cultivo en el {_fmt(ind['double_crop_pct'], 0)} % de las campañas")
+    if ind.get("green_cover_pct") is not None:
+        facts.append(f"cobertura verde (NDVI ≥ 0,4) el {_fmt(ind['green_cover_pct'], 0)} % de los meses")
+    if ind.get("land_use_change"):
+        facts.append(f"<b>cambio de uso de vegetación permanente a agricultura en {ind['land_use_change']}</b>")
+    z = hist.get("zones")
+    if z:
+        facts.append("ambientes: " + ", ".join(f"{k.lower()} {_fmt(v, 0)} %" for k, v in z["pct"].items()))
+    out += [Spacer(1, 4), Paragraph("Indicadores: " + "; ".join(facts) + ".", body)]
+    return [KeepTogether(out[:3]), *out[3:]]

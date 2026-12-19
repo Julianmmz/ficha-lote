@@ -13,7 +13,10 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import forest, sentinel
+import hashlib
+import json
+
+from . import forest, ndvi, sentinel
 from .geo import GeometryError, area_ha, parse_geometry, to_geojson
 from .report import build_pdf
 
@@ -100,6 +103,31 @@ def analyze(body: AnalyzeIn):
     _remember(rid, result)
     public = {**result, "images": {k: {kk: vv for kk, vv in v.items() if kk != "_jpeg"} for k, v in images.items()}}
     return JSONResponse(public)
+
+
+CACHE_DIR = ROOT / ".cache"
+
+
+@app.post("/api/history/{rid}")
+def history(rid: str):
+    """Historia productiva (NDVI mensual desde 2019). Se pide aparte porque tarda ~15 s."""
+    result = _cache.get(rid)
+    if not result:
+        raise HTTPException(404, "El análisis expiró; volvé a ejecutarlo")
+    key = hashlib.sha1((json.dumps(result["geometry"], sort_keys=True) + date.today().strftime("%Y-%m")).encode()).hexdigest()
+    path = CACHE_DIR / f"history-{key}.json"
+    if path.exists():
+        hist = json.loads(path.read_text())
+    else:
+        try:
+            hist = ndvi.history(parse_geometry(result["geometry"]))
+        except Exception as e:
+            log.exception("Falló la historia productiva")
+            raise HTTPException(502, f"No se pudo calcular la historia productiva: {e}")
+        CACHE_DIR.mkdir(exist_ok=True)
+        path.write_text(json.dumps(hist, default=float))
+    result["history"] = hist
+    return JSONResponse(json.loads(json.dumps(hist, default=float)))
 
 
 @app.get("/api/report/{rid}.pdf")

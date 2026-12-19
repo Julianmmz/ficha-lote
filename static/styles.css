@@ -116,3 +116,23 @@ details td:last-child, details th:last-child { text-align: right; }
   #panel { grid-row: 2; border-right: none; }
   .legend { top: calc(52vh - 120px); bottom: auto; }
 }
+
+/* Historia productiva */
+h4 { font-size: 13px; margin: 16px 0 6px; }
+.inline-loading { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.small-spin { width: 18px; height: 18px; border-width: 2px; }
+.stats-4 { grid-template-columns: repeat(2, 1fr); margin-top: 12px; }
+.chart .line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; }
+.chart .band { fill: var(--brand); opacity: 0.14; }
+.chart .camp { stroke: var(--line); stroke-width: 1; }
+.chart .camp-lbl { fill: var(--muted); font-size: 9px; }
+.chart .xhair { stroke: var(--ink); stroke-width: 1; opacity: .5; }
+.chart .dot { fill: var(--brand); stroke: #fff; stroke-width: 2; }
+.campaigns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.campaigns li { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; align-items: baseline; font-size: 12.5px; padding: 6px 8px; border-radius: 7px; background: #fafaf7; border: 1px solid var(--line); }
+.campaigns .c-name { font-weight: 600; font-variant-numeric: tabular-nums; }
+.campaigns .c-peak { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.campaigns li.perm { background: #f3f6f1; }
+.campaigns .chg { display: inline-block; margin-left: 6px; background: var(--bad-bg); color: var(--bad); border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 600; }
+.zone-bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface); margin-top: 6px; }
+.zone-bar div { display: grid; place-items: center; font-size: 11px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; }

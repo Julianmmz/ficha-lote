@@ -244,9 +244,10 @@ function renderResults(res) {
 
   map.getSource("loss").setData(f.loss_geojson);
   $("#legend").hidden = false;
-  $("#legend").innerHTML = `<b>Referencias</b><div><i style="border:2px solid #facc15"></i>Lote</div><div><i style="background:#dc2626;opacity:.8"></i>Pérdida de bosque 2021–${last}</div>`;
+  updateLegend();
 
   $("#btn-pdf").href = `/api/report/${res.id}.pdf`;
+  loadHistory(res.id);
   $("#results").hidden = false;
   $("#panel").scrollTop = 0;
 }
@@ -319,6 +320,7 @@ function resetResults() {
   $("#step-input").hidden = false;
   state.result = null;
   if (map.getSource("loss")) map.getSource("loss").setData(empty);
+  removeZones();
 }
 $("#btn-new").onclick = () => {
   resetResults();
@@ -327,3 +329,143 @@ $("#btn-new").onclick = () => {
   $("#name").value = "";
   map.getSource("parcel").setData(empty);
 };
+
+
+// ---------- Historia productiva (NDVI) ----------
+const ZONE_FILL = { Baja: "#c7e9c0", Media: "#74c476", Alta: "#238b45" };
+const ZONE_INK = { Baja: "#1c2420", Media: "#1c2420", Alta: "#ffffff" };
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+let historyReq = 0;
+
+async function loadHistory(rid) {
+  const my = ++historyReq;
+  $("#history-loading").hidden = false;
+  $("#history-body").hidden = true;
+  $("#history-error").hidden = true;
+  try {
+    const r = await fetch(`/api/history/${rid}`, { method: "POST" });
+    const h = await r.json();
+    if (my !== historyReq) return; // llegó tarde: ya se pidió otro lote
+    if (!r.ok) throw new Error(h.detail || "No se pudo calcular la historia productiva");
+    renderHistory(h);
+  } catch (err) {
+    if (my !== historyReq) return;
+    $("#history-error").hidden = false;
+    $("#history-error").textContent = err.message;
+  } finally {
+    if (my === historyReq) $("#history-loading").hidden = true;
+  }
+}
+
+function renderHistory(h) {
+  $("#history-body").hidden = false;
+  renderNdviChart(h.series);
+
+  const ind = h.indicators;
+  const trend = ind.peak_trend_per_year;
+  const stat = (k, v, note = "") => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span>${note ? `<span class="k">${note}</span>` : ""}</div>`;
+  let cards = "";
+  if (ind.campaigns > 0) {
+    cards += stat("NDVI pico promedio", fmt(ind.peak_mean, 2), `${ind.campaigns} ${ind.campaigns === 1 ? "campaña agrícola" : "campañas agrícolas"}`);
+    cards += stat("Tendencia del pico", trend == null ? "—" : `${trend > 0 ? "+" : ""}${fmt(trend, 3)}<small> /año</small>`, trend == null ? "faltan campañas" : Math.abs(trend) < 0.01 ? "estable" : trend > 0 ? "mejora" : "baja");
+    cards += stat("Doble cultivo", `${fmt(ind.double_crop_pct, 0)} <small>%</small>`, "campañas con fina + verano");
+  } else {
+    cards += stat("Campañas agrícolas", "0", "sin agricultura detectada");
+  }
+  cards += stat("Cobertura verde", `${fmt(ind.green_cover_pct, 0)} <small>%</small>`, "meses con NDVI ≥ 0,4");
+  $("#hist-stats").innerHTML = cards;
+
+  $("#campaigns").innerHTML = h.campaigns
+    .filter((c) => c.label !== "Sin datos suficientes")
+    .map((c) => `<li class="${c.permanent ? "perm" : ""}"><span class="c-name">${c.campaign}</span><span>${c.label}${c.land_use_change ? '<span class="chg">cambio de uso</span>' : ""}</span><span class="c-peak">${c.peak_month ? `pico ${c.peak_month} · ` : ""}${c.peak_ndvi != null ? fmt(c.peak_ndvi, 2) : ""}</span></li>`)
+    .join("");
+
+  const z = h.zones;
+  $("#zones-block").hidden = !z;
+  if (z) {
+    $("#zones-caption").textContent = `Productividad relativa de cada sector respecto de la mediana del lote, promediando el pico de verano de ${z.campaigns_used} campañas. ${z.cv_pct < 5 ? "El lote es muy parejo." : ""}`;
+    $("#zone-bar").innerHTML = ["Baja", "Media", "Alta"]
+      .filter((k) => z.pct[k] > 0)
+      .map((k) => `<div style="flex:${z.pct[k]};background:${ZONE_FILL[k]};color:${ZONE_INK[k]}" title="${k}: ${fmt(z.pct[k])} %">${z.pct[k] >= 12 ? `${k} ${fmt(z.pct[k], 0)} %` : ""}</div>`)
+      .join("");
+    showZones(z);
+  }
+}
+
+function showZones(z) {
+  removeZones();
+  map.addSource("zones", { type: "image", url: z.image, coordinates: z.coordinates });
+  map.addLayer({ id: "zones", type: "raster", source: "zones", paint: { "raster-opacity": 0.85, "raster-resampling": "nearest" } }, "loss-fill");
+  map.setLayoutProperty("zones", "visibility", $("#toggle-zones").checked ? "visible" : "none");
+  updateLegend();
+}
+function removeZones() {
+  if (map.getLayer("zones")) map.removeLayer("zones");
+  if (map.getSource("zones")) map.removeSource("zones");
+}
+$("#toggle-zones").onchange = (e) => {
+  if (map.getLayer("zones")) map.setLayoutProperty("zones", "visibility", e.target.checked ? "visible" : "none");
+  updateLegend();
+};
+function updateLegend() {
+  const last = state.result?.forest?.params?.last_year;
+  let html = `<b>Referencias</b><div><i style="border:2px solid #facc15"></i>Lote</div><div><i style="background:#dc2626;opacity:.8"></i>Pérdida de bosque 2021–${last}</div>`;
+  if (map.getLayer("zones") && $("#toggle-zones").checked) {
+    html += `<div style="margin-top:8px"><b>Ambientes</b></div>` + ["Alta", "Media", "Baja"].map((k) => `<div><i style="background:${ZONE_FILL[k]}"></i>${k}</div>`).join("");
+  }
+  $("#legend").innerHTML = html;
+}
+
+function renderNdviChart(series) {
+  const pts = series.map((s) => ({ ...s, t: new Date(s.date + "T12:00:00").getTime() }));
+  const W = 360, H = 170, L = 28, R = 6, T = 16, B = 18;
+  const t0 = new Date(pts[0].date.slice(0, 4) + "-01-01").getTime();
+  const t1 = new Date(new Date().getFullYear() + 1 + "-01-01").getTime();
+  const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+  const y = (v) => T + (1 - Math.max(0, Math.min(1, v))) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" aria-label="NDVI mensual del lote">`;
+  [0, 0.5, 1].forEach((v) => (s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${fmt(v, 1)}</text>`));
+  for (let yr = new Date(t0).getFullYear(); yr <= new Date(t1).getFullYear() - 1; yr++) {
+    const cx = x(new Date(`${yr}-07-01`).getTime());
+    if (cx > L && cx < W - R) s += `<line class="camp" x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}"/>`;
+    const lx = x(new Date(`${yr}-01-01`).getTime());
+    s += `<text class="axis" x="${lx + 2}" y="${H - 5}">${yr}</text>`;
+  }
+  // segmentos continuos: se corta la línea si faltan más de 2 meses (nubes)
+  const segs = [];
+  pts.forEach((p, i) => {
+    if (i === 0 || p.t - pts[i - 1].t > 1000 * 86400 * 70) segs.push([]);
+    segs[segs.length - 1].push(p);
+  });
+  segs.forEach((g) => {
+    if (g.length > 1) {
+      s += `<path class="band" d="M${g.map((p) => `${x(p.t)},${y(p.p90)}`).join("L")}L${g.slice().reverse().map((p) => `${x(p.t)},${y(p.p10)}`).join("L")}Z"/>`;
+      s += `<path class="line" d="M${g.map((p) => `${x(p.t)},${y(p.ndvi)}`).join("L")}"/>`;
+    } else {
+      s += `<circle class="dot" r="2.5" cx="${x(g[0].t)}" cy="${y(g[0].ndvi)}"/>`;
+    }
+  });
+  s += `<line class="xhair" y1="${T}" y2="${H - B}" visibility="hidden"/><circle class="dot hover-dot" r="4" visibility="hidden"/>`;
+  s += `<rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></svg><div class="tip" hidden></div>`;
+  const el = $("#ndvi-chart");
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = el.querySelector(".xhair"), hd = el.querySelector(".hover-dot");
+  el.querySelector(".hit").addEventListener("mousemove", (e) => {
+    const box = svg.getBoundingClientRect(), k = box.width / W;
+    const mx = (e.clientX - box.left) / k;
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(x(p.t) - mx) < Math.abs(x(best.t) - mx)) best = p;
+    const px = x(best.t), py = y(best.ndvi);
+    xh.setAttribute("x1", px); xh.setAttribute("x2", px); xh.setAttribute("visibility", "visible");
+    hd.setAttribute("cx", px); hd.setAttribute("cy", py); hd.setAttribute("visibility", "visible");
+    const d = new Date(best.date + "T12:00:00");
+    tip.hidden = false;
+    tip.textContent = `${MONTHS[d.getMonth()]} ${d.getFullYear()}: NDVI ${fmt(best.ndvi, 2)}`;
+    tip.style.left = `${Math.min(Math.max(px * k, 60), box.width - 60)}px`;
+    tip.style.top = `${py * k}px`;
+  });
+  el.querySelector(".hit").addEventListener("mouseleave", () => {
+    tip.hidden = true; xh.setAttribute("visibility", "hidden"); hd.setAttribute("visibility", "hidden");
+  });
+  $("#ndvi-table").innerHTML = `<tr><th>Fecha</th><th>NDVI</th><th>Rango lote (p10–p90)</th></tr>` + pts.map((p) => `<tr><td>${p.date}</td><td>${fmt(p.ndvi, 2)}</td><td>${fmt(p.p10, 2)}–${fmt(p.p90, 2)}</td></tr>`).join("");
+}
