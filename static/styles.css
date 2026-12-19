@@ -136,3 +136,10 @@ h4 { font-size: 13px; margin: 16px 0 6px; }
 .campaigns .chg { display: inline-block; margin-left: 6px; background: var(--bad-bg); color: var(--bad); border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 600; }
 .zone-bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface); margin-top: 6px; }
 .zone-bar div { display: grid; place-items: center; font-size: 11px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; }
+
+/* Suelo */
+.soil-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+.soil-head b { font-size: 15px; }
+.texture-bar { display: flex; height: 26px; gap: 2px; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.texture-bar div { display: grid; place-items: center; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.lvl { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: #eef1ec; color: var(--muted); margin-left: 4px; vertical-align: 2px; }

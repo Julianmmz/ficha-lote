@@ -16,7 +16,7 @@ from pydantic import BaseModel
 import hashlib
 import json
 
-from . import forest, ndvi, sentinel
+from . import forest, ndvi, sentinel, soil
 from .geo import GeometryError, area_ha, parse_geometry, to_geojson
 from .report import build_pdf
 
@@ -54,6 +54,14 @@ def _image(geom, start: date, end: date, overlay=None, fallback_days: int = 0):
         return None
 
 
+def _soil(geom):
+    try:
+        return soil.soil(geom)
+    except Exception as e:  # el suelo es un complemento: si falla, el resto sigue
+        log.warning("Sin datos de suelo: %s", e)
+        return {"error": str(e)}
+
+
 @app.post("/api/parse")
 async def parse(file: UploadFile = File(...)):
     raw = await file.read()
@@ -75,6 +83,7 @@ def analyze(body: AnalyzeIn):
 
     today = date.today()
     f_before = _pool.submit(_image, geom, date(2020, 9, 1), date(2020, 12, 31))
+    f_soil = _pool.submit(_soil, geom)
     try:
         fr = forest.analyze(geom)
     except Exception as e:
@@ -82,6 +91,7 @@ def analyze(body: AnalyzeIn):
         raise HTTPException(502, f"No se pudieron leer los datos de bosque: {e}")
     after = _image(geom, today - timedelta(days=120), today, overlay=fr["loss_geojson"], fallback_days=240)
     before = f_before.result()
+    soil_data = f_soil.result()
 
     images = {}
     if before:
@@ -99,6 +109,7 @@ def analyze(body: AnalyzeIn):
         "geometry": to_geojson(geom),
         "forest": fr,
         "images": images,
+        "soil": soil_data,
     }
     _remember(rid, result)
     public = {**result, "images": {k: {kk: vv for kk, vv in v.items() if kk != "_jpeg"} for k, v in images.items()}}

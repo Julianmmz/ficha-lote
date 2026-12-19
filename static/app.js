@@ -246,6 +246,7 @@ function renderResults(res) {
   $("#legend").hidden = false;
   updateLegend();
 
+  renderSoil(res.soil);
   $("#btn-pdf").href = `/api/report/${res.id}.pdf`;
   loadHistory(res.id);
   $("#results").hidden = false;
@@ -468,4 +469,53 @@ function renderNdviChart(series) {
     tip.hidden = true; xh.setAttribute("visibility", "hidden"); hd.setAttribute("visibility", "hidden");
   });
   $("#ndvi-table").innerHTML = `<tr><th>Fecha</th><th>NDVI</th><th>Rango lote (p10–p90)</th></tr>` + pts.map((p) => `<tr><td>${p.date}</td><td>${fmt(p.ndvi, 2)}</td><td>${fmt(p.p10, 2)}–${fmt(p.p90, 2)}</td></tr>`).join("");
+}
+
+
+// ---------- Suelo ----------
+const TEXTURE = [
+  { k: "clay", name: "Arcilla", fill: "#7a4a2e", ink: "#ffffff" },
+  { k: "silt", name: "Limo", fill: "#c49a63", ink: "#1c2420" },
+  { k: "sand", name: "Arena", fill: "#eadcb8", ink: "#1c2420" },
+];
+const SOIL_ROWS = [
+  ["soc", "Carbono orgánico", 1], ["nitrogen", "Nitrógeno total", 2], ["phh2o", "pH (agua)", 1],
+  ["cec", "CIC", 1], ["clay", "Arcilla", 0], ["silt", "Limo", 0], ["sand", "Arena", 0],
+];
+
+function renderSoil(soil) {
+  const card = $("#soil-card");
+  card.hidden = !soil;
+  if (!soil) return;
+  const err = !!soil.error;
+  $("#soil-error").hidden = !err;
+  $("#soil-error").textContent = err ? `Sin datos de suelo: ${soil.error}` : "";
+  ["#texture-bar", "#soil-stats"].forEach((id) => ($(id).hidden = err));
+  card.querySelector(".soil-head").hidden = err;
+  card.querySelector("details").hidden = err;
+  if (err) return;
+
+  const p = soil.properties, it = soil.interpretation;
+  $("#soil-texture").textContent = soil.texture || "—";
+  const tot = TEXTURE.reduce((a, t) => a + (p[t.k]?.value || 0), 0);
+  $("#texture-bar").setAttribute("aria-label", TEXTURE.map((t) => `${t.name} ${fmt(p[t.k]?.value || 0, 0)} %`).join(", "));
+  $("#texture-bar").innerHTML = TEXTURE.map((t) => {
+    const pct = (100 * (p[t.k]?.value || 0)) / tot;
+    return `<div style="flex:${pct};background:${t.fill};color:${t.ink}" title="${t.name}: ${fmt(pct, 0)} %">${pct >= 22 ? `${t.name} ${fmt(pct, 0)} %` : pct >= 9 ? `${fmt(pct, 0)} %` : ""}</div>`;
+  }).join("");
+
+  const lvl = (x) => (x ? `<span class="lvl">${x}</span>` : "");
+  const stat = (k, v, note) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="k">${note}</span></div>`;
+  $("#soil-stats").innerHTML =
+    stat("Materia orgánica", `${fmt(soil.om_pct, 1)} <small>%</small>${lvl(it.om)}`, `carbono ${fmt(p.soc.value, 1)} g/kg × 1,724`) +
+    (p.phh2o ? stat("pH", `${fmt(p.phh2o.value, 1)}${lvl(it.ph)}`, "en agua") : "") +
+    (p.cec ? stat("CIC", `${fmt(p.cec.value, 0)} <small>cmol/kg</small>${lvl(it.cec)}`, "capacidad de retener nutrientes") : "") +
+    (soil.cn_ratio ? stat("Relación C/N", fmt(soil.cn_ratio, 1), soil.cn_ratio < 12 ? "mineraliza bien" : "materia orgánica más estable") : "");
+
+  const depths = ["0-5cm", "5-15cm", "15-30cm"];
+  $("#soil-table").innerHTML =
+    `<tr><th>Propiedad</th>${depths.map((d) => `<th>${d.replace("cm", " cm")}</th>`).join("")}</tr>` +
+    SOIL_ROWS.filter(([k]) => soil.by_depth[k])
+      .map(([k, name, dec]) => `<tr><td>${name}${p[k].unit ? ` (${p[k].unit})` : ""}</td>${depths.map((d) => `<td>${soil.by_depth[k][d] != null ? fmt(soil.by_depth[k][d], dec) : "—"}</td>`).join("")}</tr>`)
+      .join("");
 }

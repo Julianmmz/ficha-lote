@@ -77,6 +77,16 @@
         <label class="toggle small"><input type="checkbox" id="toggle-overlay" checked /> Marcar pérdida post-2020 en rojo</label>
       </div>
 
+      <div class="card" id="soil-card" hidden>
+        <h3>Suelo (0–30 cm)</h3>
+        <p class="muted small">Estimaciones de SoilGrids (ISRIC, 250 m): un modelo global, no un análisis de laboratorio.</p>
+        <div class="soil-head"><span class="muted small">Textura</span><b id="soil-texture"></b></div>
+        <div class="texture-bar" id="texture-bar" role="img"></div>
+        <div class="stats stats-4" id="soil-stats"></div>
+        <details class="small"><summary>Ver por profundidad</summary><table id="soil-table"></table></details>
+        <p id="soil-error" class="error" hidden></p>
+      </div>
+
       <div class="card" id="history-card">
         <h3>Historia productiva</h3>
         <div id="history-loading" class="inline-loading"><div class="spinner small-spin" aria-hidden="true"></div><span class="muted">Analizando unas 90 imágenes Sentinel-2 desde 2019 (~15 s)…</span></div>

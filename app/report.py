@@ -76,6 +76,10 @@ def build_pdf(name: str, result: dict) -> bytes:
         it.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
         el.append(it)
 
+    sd = result.get("soil")
+    if sd and not sd.get("error"):
+        el += _soil_section(sd, doc.width, h2, small)
+
     hist = result.get("history")
     if hist and hist.get("series"):
         el += _history_section(hist, doc.width, h2, body, small)
@@ -91,7 +95,9 @@ def build_pdf(name: str, result: dict) -> bytes:
             f"(unidad mínima de bosque, FAO). Las imágenes de referencia son Sentinel-2 L2A (ESA/Copernicus), "
             f"seleccionadas por menor nubosidad sobre el lote. La historia productiva usa el NDVI mediano mensual "
             f"del lote (Sentinel-2, píxeles sin nubes según la banda SCL); el cultivo de cada campaña se infiere "
-            f"por la forma de la curva y los ambientes comparan el pico de verano de cada sector con la mediana del lote.",
+            f"por la forma de la curva y los ambientes comparan el pico de verano de cada sector con la mediana del lote. Las propiedades del "
+            f"suelo son estimaciones de SoilGrids 2.0 (ISRIC, 250 m) promediadas de 0 a 30 cm; la materia orgánica "
+            f"se calcula como carbono orgánico × 1,724.",
             body,
         ),
         Spacer(1, 6),
@@ -171,3 +177,23 @@ def _history_section(hist, width, h2, body, small):
         facts.append("ambientes: " + ", ".join(f"{k.lower()} {_fmt(v, 0)} %" for k, v in z["pct"].items()))
     out += [Spacer(1, 4), Paragraph("Indicadores: " + "; ".join(facts) + ".", body)]
     return [KeepTogether(out[:3]), *out[3:]]
+
+
+def _soil_section(sd, width, h2, small):
+    p, it = sd["properties"], sd["interpretation"]
+    rows = [["Textura", sd.get("texture") or "—"],
+            ["Materia orgánica", f"{_fmt(sd['om_pct'], 1)} %  ({it['om'].lower()})"]]
+    if "phh2o" in p:
+        rows.append(["pH (agua)", f"{_fmt(p['phh2o']['value'], 1)}  ({it['ph'].lower()})"])
+    if "cec" in p:
+        rows.append(["CIC", f"{_fmt(p['cec']['value'], 0)} cmol(+)/kg  ({it['cec'].lower()})"])
+    rows.append(["Arcilla / limo / arena", " / ".join(f"{_fmt(p[k]['value'], 0)} %" for k in ("clay", "silt", "sand") if k in p)])
+    if sd.get("cn_ratio"):
+        rows.append(["Relación C/N", _fmt(sd["cn_ratio"], 1)])
+    t = Table(rows, colWidths=[width * 0.4, width * 0.6])
+    t.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9.5), ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+                           ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#dddddd")),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return [KeepTogether([Paragraph("Suelo (0–30 cm)", h2), t, Spacer(1, 3),
+            Paragraph("Estimaciones de SoilGrids 2.0 (ISRIC, 250 m), un modelo global: no reemplazan un análisis de suelo "
+                      "de laboratorio para decidir fertilización.", small)])]
